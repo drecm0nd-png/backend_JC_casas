@@ -21,7 +21,7 @@ class RegistroView(APIView):
             # Cubre la carrera entre la validación de correo y la restricción única.
             from usuarios.serializers import CorreoDuplicado
 
-            if not Usuario.objects.filter(email=serializer.validated_data["email"]).exists():
+            if not Usuario.objects.filter(correo=serializer.validated_data["correo"]).exists():
                 raise
             raise CorreoDuplicado() from exc
         return Response(UsuarioPublicoSerializer(usuario).data, status=status.HTTP_201_CREATED)

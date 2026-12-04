@@ -13,30 +13,34 @@ class CorreoDuplicado(APIException):
 
 
 class UsuarioPublicoSerializer(serializers.ModelSerializer):
-    roles = serializers.SlugRelatedField(many=True, read_only=True, slug_field="name")
+    id = serializers.IntegerField(source="pk", read_only=True)
+    email = serializers.EmailField(source="correo", read_only=True)
+    roles = serializers.SerializerMethodField()
     activo = serializers.BooleanField(source="is_active", read_only=True)
 
     class Meta:
         model = Usuario
-        fields = ("id", "nombre", "email", "telefono", "direccion", "roles", "activo", "fecha_registro")
+        fields = ("id", "nombre", "email", "telefono", "roles", "activo")
+
+    def get_roles(self, usuario):
+        return usuario.roles
 
 
 class RegistroSerializer(serializers.Serializer):
-    nombre = serializers.CharField(max_length=150, trim_whitespace=True)
-    email = serializers.EmailField(max_length=254)
-    password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=8)
-    telefono = serializers.CharField(max_length=30, trim_whitespace=True)
-    direccion = serializers.CharField(max_length=255, trim_whitespace=True)
+    nombre = serializers.CharField(max_length=30, trim_whitespace=True)
+    email = serializers.EmailField(source="correo", max_length=250)
+    password = serializers.CharField(source="contrasena", write_only=True, trim_whitespace=False, min_length=8)
+    telefono = serializers.CharField(max_length=14, required=False, allow_blank=True, trim_whitespace=True)
 
     def validate_email(self, value):
         value = value.strip().lower()
-        if Usuario.objects.filter(email__iexact=value).exists():
+        if Usuario.objects.filter(correo__iexact=value).exists():
             raise CorreoDuplicado()
         return value
 
     def validate_password(self, value):
         usuario = Usuario(
-            email=self.initial_data.get("email", ""),
+            correo=self.initial_data.get("email", ""),
             nombre=self.initial_data.get("nombre", ""),
         )
         try:

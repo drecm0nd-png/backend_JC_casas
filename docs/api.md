@@ -47,10 +47,14 @@ Las rutas públicas de sesión emiten JWT propios. El access se envía como `Bea
 | Método | Ruta | Acceso | Datos | Respuesta | Errores |
 |---|---|---|---|---|---|
 | POST | `/autenticacion/login` | público | `email, password` | `200` usuario + `access, refresh` | 400, 401 |
+| POST | `/autenticacion/google` | público | `credential` (ID token de Google) | `200` usuario + `access, refresh` | 400, 401, 409, 503 |
+| POST | `/autenticacion/google/vincular` | autenticado | `credential` (ID token de Google) | `204` | 400, 401, 409, 503 |
 | POST | `/autenticacion/refresh` | público | `refresh` | `200` nuevos `access, refresh` (rota el refresh) | 400, 401 |
 | POST | `/autenticacion/logout` | público | `refresh` | `204` | 400, 401 |
 
 El refresh se registra en el servidor y se revoca al rotarlo o cerrar sesión. Un refresh revocado no se puede volver a usar. El access emitido sigue vigente hasta su expiración. Las cuentas inactivas no pueden iniciar ni renovar sesión.
+
+Para Google, el cliente obtiene un ID token y lo envía en `credential`. El servidor verifica la audiencia mediante `GOOGLE_CLIENT_ID` y exige `email_verified=true`. Una cuenta nueva se registra como cliente. Si el correo ya existe como cuenta local no vinculada, el login responde `409`; se debe iniciar sesión por el método actual y vincular Google desde la ruta autenticada. El login Google no requiere teléfono.
 
 Ejemplo de login:
 

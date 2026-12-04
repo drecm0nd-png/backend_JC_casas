@@ -9,11 +9,10 @@ from usuarios.models import Usuario
 class AutenticacionTests(TestCase):
     def setUp(self):
         self.usuario = Usuario.objects.create_user(
-            email="ana@example.com",
-            password="ClaveSegura_2026!",
+            correo="ana@example.com",
+            contrasena="ClaveSegura_2026!",
             nombre="Ana Pérez",
             telefono="3001234567",
-            direccion="Calle 1 #2-3",
         )
         self.client = APIClient()
 

@@ -8,3 +8,7 @@ class CredencialesSerializer(serializers.Serializer):
 
 class TokenRefreshSerializer(serializers.Serializer):
     refresh = serializers.CharField()
+
+
+class CredencialGoogleSerializer(serializers.Serializer):
+    credential = serializers.CharField(write_only=True, trim_whitespace=True)
