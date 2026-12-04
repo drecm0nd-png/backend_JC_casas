@@ -6,7 +6,7 @@ Referencia para el frontend. Backend Django + DRF, monolito modular.
 
 - Base URL: `/api/v1`
 - Autenticación: `Authorization: Bearer <access_jwt>` en toda ruta autenticada.
-- Login y emisión/validación de JWT los gestiona el módulo `autenticacion` y **no** forman parte de este documento.
+- Login y emisión/validación de JWT los gestiona el módulo `autenticacion`.
 - Roles: `cliente` y `administrador`. Cocina no es un rol de sistema.
 - Dinero: entero en COP, sin decimales, sin IVA.
 - Fechas: ISO 8601 con zona horaria (ej. `2026-11-26T13:30:00-05:00`).
@@ -40,9 +40,48 @@ Referencia para el frontend. Backend Django + DRF, monolito modular.
 
 ---
 
+## Módulo autenticacion
+
+Las rutas públicas de sesión emiten JWT propios. El access se envía como `Bearer` a las rutas protegidas. Las duraciones se configuran con `JWT_ACCESS_TTL_SECONDS` y `JWT_REFRESH_TTL_SECONDS`; ambas deben ser enteros positivos y refresh debe durar más que access.
+
+| Método | Ruta | Acceso | Datos | Respuesta | Errores |
+|---|---|---|---|---|---|
+| POST | `/autenticacion/login` | público | `email, password` | `200` usuario + `access, refresh` | 400, 401 |
+| POST | `/autenticacion/google` | público | `credential` (ID token de Google) | `200` usuario + `access, refresh` | 400, 401, 409, 503 |
+| POST | `/autenticacion/google/vincular` | autenticado | `credential` (ID token de Google) | `204` | 400, 401, 409, 503 |
+| POST | `/autenticacion/refresh` | público | `refresh` | `200` nuevos `access, refresh` (rota el refresh) | 400, 401 |
+| POST | `/autenticacion/logout` | público | `refresh` | `204` | 400, 401 |
+
+El refresh se registra en el servidor y se revoca al rotarlo o cerrar sesión. Un refresh revocado no se puede volver a usar. El access emitido sigue vigente hasta su expiración. Las cuentas inactivas no pueden iniciar ni renovar sesión.
+
+Para Google, el cliente obtiene un ID token y lo envía en `credential`. El servidor verifica la audiencia mediante `GOOGLE_CLIENT_ID` y exige `email_verified=true`. Una cuenta nueva se registra como cliente. Si el correo ya existe como cuenta local no vinculada, el login responde `409`; se debe iniciar sesión por el método actual y vincular Google desde la ruta autenticada. El login Google no requiere teléfono.
+
+Ejemplo de login:
+
+```json
+{
+  "usuario": {
+    "id": 1,
+    "nombre": "Ana Perez",
+    "email": "ana@example.com",
+    "telefono": "3001234567",
+    "direccion": "Calle 1 #2-3",
+    "roles": ["cliente"],
+    "activo": true,
+    "fecha_registro": "2026-11-26T13:30:00-05:00"
+  },
+  "access": "<access_jwt>",
+  "refresh": "<refresh_jwt>"
+}
+```
+
+El registro sigue en `/usuarios/registro` y crea únicamente cuentas con rol `cliente`. La asignación de `administrador` se realiza por operador mediante el comando Django `asignar_administrador <email>`, nunca desde el registro público.
+
+---
+
 ## Módulo usuarios
 
-Gestiona datos, credenciales y preferencias del usuario. No emite tokens.
+Gestiona cuentas, perfiles y preferencias del usuario. No emite tokens.
 
 | Método | Ruta | Rol | Datos | Respuesta | Errores |
 |---|---|---|---|---|---|
@@ -55,7 +94,7 @@ Gestiona datos, credenciales y preferencias del usuario. No emite tokens.
 | PATCH | `/usuarios/me/preferencias` | cliente/admin | `notificaciones_email?, notificaciones_push?, notificaciones_whatsapp?` | `200` preferencias | 400, 401 |
 | GET | `/usuarios/` | admin | `?q=&rol=&activo=&page=` | `200` lista paginada | 401, 403 |
 | GET | `/usuarios/{id}/` | admin | — | `200` usuario | 401, 403, 404 |
-| PATCH | `/usuarios/{id}/` | admin | `nombre?, rol?, activo?` | `200` usuario | 400, 401, 403, 404 |
+| PATCH | `/usuarios/{id}/` | admin | `nombre?, activo?` | `200` usuario | 400, 401, 403, 404 |
 | DELETE | `/usuarios/{id}/` | admin | — | `204` baja lógica | 401, 403, 404, 409 |
 
 ### Esquema de usuario
@@ -67,7 +106,7 @@ Gestiona datos, credenciales y preferencias del usuario. No emite tokens.
   "email": "ana@example.com",
   "telefono": "3001234567",
   "direccion": "Calle 1 #2-3",
-  "rol": "cliente",
+  "roles": ["cliente"],
   "activo": true,
   "fecha_registro": "2026-11-26T13:30:00-05:00"
 }

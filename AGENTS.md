@@ -1,33 +1,44 @@
 # AGENTS.md
 
-Backend Django + DRF, monolito modular. **Estado real: esqueleto**: las 5 apps (`usuarios`, `autenticacion`, `menu`, `pedido`, `impresora`) tienen `models.py`/`views.py`/`tests.py` de plantilla; no hay `services.py`, `serializers.py`, `urls.py` por app, ni JWT configurado, ni frontend en este repo. No asumas que lo documentado ya existe.
+Backend Django + DRF en un monolito modular. Usuarios, autenticación JWT, menú y pedidos tienen modelos y servicios. La integración física de `impresora` sigue pendiente. No hay frontend en este repositorio; no asumas que lo documentado ya existe.
 
-## Punto de retorno (retomar en otro dispositivo)
+## Punto de retorno
 
-- Fase actual: **cierre de reglas de negocio**, todavía sin código de negocio. Resolver primero los `Pendiente de definir` de `docs/reglas-negocio.md`.
-- Orden de implementación acordado: `menu` → `pedido` → `impresora`. `pedido` debe consumir solo servicios de `menu`, no sus modelos.
-- Leer en este orden: `docs/reglas-negocio.md` (reglas confirmadas por el usuario; mandan sobre los otros documentos), `docs/contexto_del_proyecto_jc_casas_restaurante.md`, `docs/arquitectura_y_diagrama_de_componentes.md`, `docs/jc_casas_bd.sql` (borrador MySQL, solo referencia) y `docs/api.md` (contrato a reconciliar).
-- Los diagramas binarios antiguos (`docs/diagramas/*.png`/`.pdf`) fueron sustituidos en el working tree por los `.md`/`.sql` anteriores.
-- Conflictos vigentes: el documento de contexto dice horario `7:00–16:30`, envío `1.500` y comanda automática; las reglas confirmadas dicen `12:00–17:00`, envío `2.500` y comanda manual. Preferir `docs/reglas-negocio.md` hasta nuevo aviso.
-- La arquitectura propuesta separa `Comanda` e `Impresion`, pero en código solo existe la app `impresora`. No asumas que `comanda` está implementada.
-- `docs/jc_casas_bd.sql` es MySQL Workbench (`borrador_bd`), no una migración Django ni compatible directamente con el SQLite actual.
+- La base PostgreSQL ya tiene aplicada la cadena Django, incluidas las restricciones compuestas y `google_sub`. No borres ni regeneres migraciones aplicadas.
+- `config/settings.py` carga `.env` desde la raíz del repo con `python-dotenv`. Si falla la conexión, confirma que `PGHOST` sea solo el host (por ejemplo `127.0.0.1`) y que los comentarios del `.env` estén separados de los valores.
+- Próximo paso: instalar dependencias con `pip install -r requirements.txt`, definir `GOOGLE_CLIENT_ID` en `.env` y conectar el cliente para enviar el ID token a `POST /api/v1/autenticacion/google`. El cliente web debe obtener el token con un origen autorizado en la configuración de Google.
+- Comprobaciones de esquema: `python manage.py check` y `python manage.py makemigrations --check`. Las restricciones compuestas se aplican en PostgreSQL, no en SQLite.
+- `.env`, `.venv` y `db.sqlite3` son locales y están ignorados por Git. No mostrar ni versionar secretos.
+- PostgreSQL es el motor predeterminado y usa `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST` y `PGPORT`. `DJANGO_DB_ENGINE=django.db.backends.sqlite3` permite usar SQLite localmente.
 
-## Setup y verificación (PowerShell/Windows)
+## Modelo físico y migraciones
 
-- No hay `.venv` ni `db.sqlite3` versionados: `python -m venv .venv`; `.\.venv\Scripts\Activate.ps1`; `pip install -r requirements.txt`; `python manage.py migrate`.
-- Chequeo: `python manage.py check`; tests: `python manage.py test`; test puntual: `python manage.py test app.tests.Clase.metodo`.
-- `requirements.txt` fija Django 5.2.19; sin venv, el `python` global de esta máquina tiene otra versión (6.1). Usa el venv.
+- Para una base administrada por Django, el esquema físico vigente es el de modelos y migraciones Django; no ejecutar `bd/jc_casas_bd.sql` en esa base. El SQL de `bd/` es referencia del modelo físico y sus reglas, no una migración Django.
+- Django usa claves primarias simples en los modelos actuales. Las reglas de referencias compuestas del SQL se conservan con restricciones únicas declaradas en modelos y FK compuestas instaladas por migraciones PostgreSQL. El ORM no modela esas FK compuestas; están documentadas en `menu/models.py`, `pedido/models.py` y sus migraciones. SQLite omite esas restricciones específicas de PostgreSQL.
+- No asumir que una regla relacional ya está protegida por la BD si solo se valida desde un servicio; revisar modelos y migraciones.
+- Las reglas confirmadas en `docs/reglas-negocio.md` mandan sobre los documentos de contexto y API. `bd/jc_casas_bd.sql` es referencia técnica para el esquema, mientras el esquema activo lo crean las migraciones.
 
-## Trampas del estado actual
+## Estado de usuarios y autenticación
 
-- `config/settings.py` usa SQLite (`db.sqlite3`) aunque `psycopg` esté en requirements; `SECRET_KEY` está hardcodeada y `DEBUG=True`.
-- `.env` está en `.gitignore`, pero no hay loader de `.env`: las variables no se cargan solas.
-- `djangorestframework_simplejwt` y `drf-spectacular` están instalados pero no en `INSTALLED_APPS`; `config/urls.py` solo expone `admin/`. `bcrypt` no está en requirements.
+- `usuarios` gestiona cuentas por correo, perfiles básicos y roles acumulables (`cliente`, `administrador`). El registro público crea solo clientes. El rol administrador se asigna con `python manage.py asignar_administrador correo@ejemplo.com`; nunca permitir elevarlo desde registro público.
+- `autenticacion` implementa JWT propios con PyJWT: login local, refresh rotativo y logout con revocación persistida. Las duraciones se configuran con `JWT_ACCESS_TTL_SECONDS` y `JWT_REFRESH_TTL_SECONDS`; ambas deben ser positivas y refresh mayor que access.
+- Login Google usa ID token enviado por el cliente a `POST /api/v1/autenticacion/google`. El backend valida firma, audiencia `GOOGLE_CLIENT_ID` y correo verificado antes de emitir los JWT propios. `google-auth` está declarado en `requirements.txt` y debe instalarse en el entorno activo.
+- Una identidad Google nueva crea un cliente. No vincular automáticamente por coincidencia de correo con una cuenta local: requiere autenticación y `POST /api/v1/autenticacion/google/vincular`. No exponer tokens, contraseñas ni `google_sub` en el perfil público.
+- Si Google no aporta teléfono, permitir el acceso con teléfono vacío y completarlo posteriormente. La dirección pertenece al pedido, no al perfil de usuario.
+- Siguen pendientes recuperación y cambio de contraseña, endpoints de perfil y preferencias, y administración de usuarios por API. `docs/api.md` incluye contratos todavía no implementados; comprobar código antes de afirmar que una ruta existe.
 
-## Convenciones del proyecto
+## Convención para vistas DRF
 
-- Lógica de negocio en `services.py` de cada app, nunca en vistas; no importes modelos de otra app directamente: usa sus servicios/API.
-- Auth planificada: JWT propia en `autenticacion`, contraseñas con bcrypt (agregar dependencia antes de usarla); `usuarios` no emite tokens.
-- Contrato de API en `docs/api.md` (`/api/v1`, Bearer JWT, errores `{error:{code,message,details}}`); reglas vigentes en `docs/reglas-negocio.md` (leer antes de tocar `pedido`). Ese contrato aún no está reconciliado con las reglas nuevas: historial oculto al cliente y nombre/teléfono del pedido tomados del perfil. Total calculado en servidor; `entregado` no se cancela.
-- Seguridad: sin secretos en código, toda ruta que modifica datos exige autenticación, valida entradas y nunca devuelvas contraseñas/hashes.
-- Commits Conventional en español (`feat:`, `chore:`, `fix:`, `docs:`). Responde en español; comentarios y commits en español; identificadores en inglés o español sin tildes.
+- Usar `APIView` para operaciones puntuales y flujos de negocio explícitos: registro, login, Google, refresh, logout, vinculación y acciones como confirmar/cancelar.
+- Usar `GenericAPIView` con mixins para CRUD convencional de recursos, manteniendo rutas explícitas. Los mixins/vistas delegan la lógica de escritura a `services.py`.
+- No usar `@api_view`, `ViewSet`, `ModelViewSet` ni routers en la arquitectura actual. No poner reglas de negocio en vistas ni importar modelos de otra app para ejecutar sus reglas; llamar sus servicios.
+- Validar entrada con serializers; mantener errores en el formato común `{error: {code, message, details}}`.
+
+## Reglas de implementación
+
+- Orden acordado: `menu` → `pedido` → `impresora`. `pedido` usa los servicios de `menu` para disponibilidad, configuración y existencias.
+- Leer `docs/reglas-negocio.md` antes de cambiar pedidos. El contrato de `docs/api.md` está pendiente de reconciliación con las reglas confirmadas.
+- Sin secretos en código. Toda ruta que modifica datos exige autenticación salvo las rutas públicas deliberadas de registro/login; validar permisos y entradas y nunca devolver hashes.
+- Dependencias se instalan con `pip install -r requirements.txt`; ese es el único manifiesto válido. No usar `requeriments.txt`.
+- Usar Django fijado en `requirements.txt` y el entorno `.venv`; no depender de la versión global de Python.
+- Commits Conventional en español (`feat:`, `fix:`, `chore:`, `docs:`). Responder y escribir comentarios en español; identificadores sin tildes.
