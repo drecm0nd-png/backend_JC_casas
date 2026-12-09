@@ -17,13 +17,17 @@ class UsuarioPublicoSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source="correo", read_only=True)
     roles = serializers.SerializerMethodField()
     activo = serializers.BooleanField(source="is_active", read_only=True)
+    tiene_contrasena = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ("id", "nombre", "email", "telefono", "roles", "activo")
+        fields = ("id", "nombre", "email", "telefono", "roles", "activo", "tiene_contrasena")
 
     def get_roles(self, usuario):
         return usuario.roles
+
+    def get_tiene_contrasena(self, usuario):
+        return usuario.has_usable_password()
 
 
 class RegistroSerializer(serializers.Serializer):
@@ -48,3 +52,69 @@ class RegistroSerializer(serializers.Serializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(list(exc.messages)) from exc
         return value
+
+
+class PerfilSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(source='correo', read_only=True)
+    roles = serializers.SerializerMethodField()
+    activo = serializers.BooleanField(source='is_active', read_only=True)
+    tiene_contrasena = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Usuario
+        fields = ('id', 'nombre', 'email', 'telefono', 'roles', 'activo', 'tiene_contrasena')
+        read_only_fields = ('id', 'email', 'roles', 'activo', 'tiene_contrasena')
+
+    def get_roles(self, usuario):
+        return usuario.roles
+
+    def get_tiene_contrasena(self, usuario):
+        return usuario.has_usable_password()
+
+
+class PerfilParcialSerializer(serializers.Serializer):
+    nombre = serializers.CharField(max_length=30, trim_whitespace=True, required=False)
+    telefono = serializers.CharField(max_length=14, allow_blank=True, trim_whitespace=True, required=False)
+
+
+class CambioCorreoSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=250)
+    password_actual = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        usuario = self.context['request'].user
+        if Usuario.objects.filter(correo__iexact=value).exclude(pk=usuario.pk).exists():
+            raise CorreoDuplicado()
+        return value
+
+
+class CambioContrasenaSerializer(serializers.Serializer):
+    password_actual = serializers.CharField(write_only=True, trim_whitespace=False)
+    password_nueva = serializers.CharField(write_only=True, trim_whitespace=False, min_length=8)
+
+    def validate(self, attrs):
+        usuario = self.context['request'].user
+        if not usuario.has_usable_password():
+            raise serializers.ValidationError({'password_actual': 'Esta cuenta no tiene una contraseña local.'})
+        if not usuario.check_password(attrs['password_actual']):
+            raise serializers.ValidationError({'password_actual': 'La contraseña actual no es válida.'})
+        try:
+            validate_password(attrs['password_nueva'], user=usuario)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'password_nueva': list(exc.messages)}) from exc
+        return attrs
+
+
+class PreferenciasSerializer(serializers.Serializer):
+    idioma = serializers.ChoiceField(choices=('es', 'en'), required=False)
+    moneda = serializers.ChoiceField(choices=('COP', 'USD'), required=False)
+    formato_hora = serializers.ChoiceField(choices=('12', '24'), required=False)
+    pantalla_inicio = serializers.ChoiceField(choices=('dashboard', 'pedidos', 'cocina'), required=False)
+    alertas_pedidos = serializers.BooleanField(required=False)
+    sonido_pedidos = serializers.BooleanField(required=False)
+    avisos_cancelacion = serializers.BooleanField(required=False)
+    avisos_reservas = serializers.BooleanField(required=False)
+    avisos_inventario_bajo = serializers.BooleanField(required=False)
+    reporte_semanal = serializers.BooleanField(required=False)
+

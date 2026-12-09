@@ -100,3 +100,29 @@ class Administrador(models.Model):
 
     def __str__(self):
         return f'Administrador {self.usuario_id}'
+
+
+class PreferenciasUsuario(models.Model):
+    """Preferencias de visualización y avisos de una cuenta."""
+    usuario = models.OneToOneField(
+        Usuario,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name='preferencias',
+    )
+    idioma = models.CharField(max_length=5, default='es')
+    moneda = models.CharField(max_length=3, default='COP')
+    formato_hora = models.CharField(max_length=2, default='12')
+    pantalla_inicio = models.CharField(max_length=20, default='dashboard')
+    alertas_pedidos = models.BooleanField(default=True)
+    sonido_pedidos = models.BooleanField(default=True)
+    avisos_cancelacion = models.BooleanField(default=True)
+    avisos_reservas = models.BooleanField(default=True)
+    avisos_inventario_bajo = models.BooleanField(default=True)
+    reporte_semanal = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'preferencias_usuario'
+
+    def __str__(self):
+        return f'Preferencias de {self.usuario_id}'

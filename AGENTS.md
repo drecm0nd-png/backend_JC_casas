@@ -25,7 +25,7 @@ Backend Django + DRF en un monolito modular. Usuarios, autenticación JWT, menú
 - Login Google usa ID token enviado por el cliente a `POST /api/v1/autenticacion/google`. El backend valida firma, audiencia `GOOGLE_CLIENT_ID` y correo verificado antes de emitir los JWT propios. `google-auth` está declarado en `requirements.txt` y debe instalarse en el entorno activo.
 - Una identidad Google nueva crea un cliente. No vincular automáticamente por coincidencia de correo con una cuenta local: requiere autenticación y `POST /api/v1/autenticacion/google/vincular`. No exponer tokens, contraseñas ni `google_sub` en el perfil público.
 - Si Google no aporta teléfono, permitir el acceso con teléfono vacío y completarlo posteriormente. La dirección pertenece al pedido, no al perfil de usuario.
-- Siguen pendientes recuperación y cambio de contraseña, endpoints de perfil y preferencias, y administración de usuarios por API. `docs/api.md` incluye contratos todavía no implementados; comprobar código antes de afirmar que una ruta existe.
+- El backend implementa consulta/edición de perfil, cambio de correo/contraseña y preferencias del usuario en `/api/v1/usuarios/me*`. Siguen pendientes recuperación, perfil multimedia, 2FA, administración de sesiones/cuentas y administración de usuarios por API. `docs/api.md` puede contener contratos pendientes; comprobar código antes de afirmar que una ruta existe.
 
 ## Convención para vistas DRF
 
@@ -42,3 +42,11 @@ Backend Django + DRF en un monolito modular. Usuarios, autenticación JWT, menú
 - Dependencias se instalan con `pip install -r requirements.txt`; ese es el único manifiesto válido. No usar `requeriments.txt`.
 - Usar Django fijado en `requirements.txt` y el entorno `.venv`; no depender de la versión global de Python.
 - Commits Conventional en español (`feat:`, `fix:`, `chore:`, `docs:`). Responder y escribir comentarios en español; identificadores sin tildes.
+
+
+## Integracion: continuidad 2026-12
+
+- Registro local normal implementado: `POST /api/v1/usuarios/registro` crea usuario y rol cliente, guarda la contrasena como hash y devuelve perfil sin tokens. Tras registrarse, el usuario debe iniciar sesion para recibir JWT.
+- Migracion `usuarios.0007_preferencias_usuario` aplicada en la base local, confirmado por el usuario. No regenerar migraciones.
+- No guardar contrasenas en texto plano ni documentar valores de `.env` o tokens.
+- Pendiente: prueba manual confirmada del registro/login normal y del acceso Google. Google Cloud debe autorizar el origen web exacto; ver `docs/integracion-frontend.md`.

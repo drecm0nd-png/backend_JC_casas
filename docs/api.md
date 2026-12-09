@@ -81,17 +81,19 @@ El registro sigue en `/usuarios/registro` y crea únicamente cuentas con rol `cl
 
 ## Módulo usuarios
 
+> Implementación vigente: registro, `/me`, cambio de correo/contraseña y preferencias están conectados. El esquema actual de preferencias y la configuración del frontend están en `docs/integracion-frontend.md`. Las rutas de administración de usuarios listadas abajo siguen pendientes.
+
 Gestiona cuentas, perfiles y preferencias del usuario. No emite tokens.
 
 | Método | Ruta | Rol | Datos | Respuesta | Errores |
 |---|---|---|---|---|---|
-| POST | `/usuarios/registro` | público | `nombre, email, password, telefono, direccion` | `201` usuario | 400, 409 |
+| POST | `/usuarios/registro` | público | `nombre, email, password, telefono?` | `201` usuario | 400, 409 |
 | GET | `/usuarios/me` | cliente/admin | — | `200` perfil propio | 401 |
-| PATCH | `/usuarios/me` | cliente/admin | `nombre?, telefono?, direccion?` | `200` perfil | 400, 401 |
+| PATCH | `/usuarios/me` | cliente/admin | `nombre?, telefono?` | `200` perfil | 400, 401 |
 | PATCH | `/usuarios/me/email` | cliente/admin | `email, password_actual` | `200` perfil | 400, 401, 409 |
 | POST | `/usuarios/me/password` | cliente/admin | `password_actual, password_nueva` | `204` | 400, 401 |
 | GET | `/usuarios/me/preferencias` | cliente/admin | — | `200` preferencias | 401 |
-| PATCH | `/usuarios/me/preferencias` | cliente/admin | `notificaciones_email?, notificaciones_push?, notificaciones_whatsapp?` | `200` preferencias | 400, 401 |
+| PATCH | `/usuarios/me/preferencias` | cliente/admin | campos parciales de las preferencias detalladas abajo | `200` preferencias | 400, 401 |
 | GET | `/usuarios/` | admin | `?q=&rol=&activo=&page=` | `200` lista paginada | 401, 403 |
 | GET | `/usuarios/{id}/` | admin | — | `200` usuario | 401, 403, 404 |
 | PATCH | `/usuarios/{id}/` | admin | `nombre?, activo?` | `200` usuario | 400, 401, 403, 404 |
@@ -105,10 +107,9 @@ Gestiona cuentas, perfiles y preferencias del usuario. No emite tokens.
   "nombre": "Ana Perez",
   "email": "ana@example.com",
   "telefono": "3001234567",
-  "direccion": "Calle 1 #2-3",
   "roles": ["cliente"],
   "activo": true,
-  "fecha_registro": "2026-11-26T13:30:00-05:00"
+  "tiene_contrasena": true
 }
 ```
 
@@ -116,9 +117,16 @@ Gestiona cuentas, perfiles y preferencias del usuario. No emite tokens.
 
 ```json
 {
-  "notificaciones_email": true,
-  "notificaciones_push": false,
-  "notificaciones_whatsapp": true
+  "idioma": "es",
+  "moneda": "COP",
+  "formato_hora": "12",
+  "pantalla_inicio": "dashboard",
+  "alertas_pedidos": true,
+  "sonido_pedidos": true,
+  "avisos_cancelacion": true,
+  "avisos_reservas": true,
+  "avisos_inventario_bajo": true,
+  "reporte_semanal": false
 }
 ```
 
