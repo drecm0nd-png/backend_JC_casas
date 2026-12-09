@@ -10,6 +10,10 @@ __pycache__/
 
 # Variables sensibles
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 
 # Editores y sistema
 .vscode/
