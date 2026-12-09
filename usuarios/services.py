@@ -1,7 +1,7 @@
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import APIException
 
-from .models import Administrador, Cliente, Usuario
+from .models import Administrador, Cliente, PreferenciasUsuario, Usuario
 
 
 class CuentaGoogleConflictiva(APIException):
@@ -23,6 +23,7 @@ def registrar_usuario(*, correo, contrasena, nombre='', telefono='', imagen=''):
         imagen=imagen,
     )
     hacer_cliente(usuario)
+    PreferenciasUsuario.objects.get_or_create(usuario=usuario)
     return usuario
 
 
@@ -46,6 +47,52 @@ def es_cliente(usuario):
 
 def es_administrador(usuario):
     return Administrador.objects.filter(usuario=usuario).exists()
+
+
+@transaction.atomic
+def actualizar_perfil(*, usuario, cambios):
+    usuario = Usuario.objects.select_for_update().get(pk=usuario.pk)
+    for campo, valor in cambios.items():
+        setattr(usuario, campo, valor)
+    if cambios:
+        usuario.save(update_fields=list(cambios))
+    return usuario
+
+
+@transaction.atomic
+def cambiar_correo(*, usuario, email, password_actual):
+    usuario = Usuario.objects.select_for_update().get(pk=usuario.pk)
+    if not usuario.has_usable_password() or not usuario.check_password(password_actual):
+        from rest_framework.exceptions import AuthenticationFailed
+        raise AuthenticationFailed('La contraseña actual no es válida.', code='credenciales_invalidas')
+    if Usuario.objects.filter(correo__iexact=email).exclude(pk=usuario.pk).exists():
+        from usuarios.serializers import CorreoDuplicado
+        raise CorreoDuplicado()
+    usuario.correo = email
+    usuario.save(update_fields=['correo'])
+    return usuario
+
+
+@transaction.atomic
+def cambiar_contrasena(*, usuario, password_nueva):
+    usuario = Usuario.objects.select_for_update().get(pk=usuario.pk)
+    usuario.set_password(password_nueva)
+    usuario.save(update_fields=['password'])
+
+
+@transaction.atomic
+def actualizar_preferencias(*, usuario, cambios):
+    preferencias, _ = PreferenciasUsuario.objects.select_for_update().get_or_create(usuario=usuario)
+    for campo, valor in cambios.items():
+        setattr(preferencias, campo, valor)
+    if cambios:
+        preferencias.save(update_fields=list(cambios))
+    return preferencias
+
+
+def obtener_o_crear_preferencias(*, usuario):
+    preferencias, _ = PreferenciasUsuario.objects.get_or_create(usuario=usuario)
+    return preferencias
 
 
 @transaction.atomic
