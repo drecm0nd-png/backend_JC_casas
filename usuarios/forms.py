@@ -6,7 +6,7 @@ from usuarios.models import Usuario
 class CrearUsuarioAdminForm(UserCreationForm):
     class Meta:
         model = Usuario
-        fields = ("email", "nombre", "telefono", "direccion")
+        fields = ("correo", "nombres", "apellidos", "telefono")
 
 
 class EditarUsuarioAdminForm(UserChangeForm):

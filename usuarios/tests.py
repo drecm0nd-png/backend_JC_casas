@@ -10,7 +10,8 @@ class RegistroTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.datos = {
-            "nombre": "Ana Pérez",
+            "nombres": "Ana",
+            "apellidos": "Pérez",
             "email": "ANA@example.com",
             "password": "ClaveSegura_2026!",
             "telefono": "3001234567",
@@ -47,7 +48,7 @@ class RegistroTests(TestCase):
 class AsignarAdministradorTests(TestCase):
     def test_comando_asigna_admin_sin_quitar_rol_cliente(self):
         usuario = Usuario.objects.create_user(
-            correo="admin@example.com", contrasena="ClaveSegura_2026!", nombre="Admin", telefono="300"
+            correo="admin@example.com", contrasena="ClaveSegura_2026!", nombres="Admin", apellidos="Admin", telefono="300"
         )
         from usuarios.services import hacer_cliente
         hacer_cliente(usuario)

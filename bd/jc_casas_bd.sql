@@ -67,9 +67,9 @@ CREATE TABLE Usuario (
     id_usuario  VARCHAR(5)   PRIMARY KEY,
     correo      VARCHAR(250) NOT NULL UNIQUE,
     contrasena  VARCHAR(255) NOT NULL,            -- guardar hash, nunca texto plano
-    nombre      VARCHAR(30),
-    apellido    VARCHAR(30),
-    telefono    VARCHAR(14),
+    nombres     VARCHAR(60),
+    apellidos   VARCHAR(60),
+    telefono    VARCHAR(10),
     imagen      VARCHAR(255)
 );
 

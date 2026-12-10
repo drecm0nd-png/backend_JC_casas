@@ -46,15 +46,11 @@ Las rutas públicas de sesión emiten JWT propios. El access se envía como `Bea
 
 | Método | Ruta | Acceso | Datos | Respuesta | Errores |
 |---|---|---|---|---|---|
-| POST | `/autenticacion/login` | público | `email, password` | `200` usuario + `access, refresh` | 400, 401 |
-| POST | `/autenticacion/google` | público | `credential` (ID token de Google) | `200` usuario + `access, refresh` | 400, 401, 409, 503 |
-| POST | `/autenticacion/google/vincular` | autenticado | `credential` (ID token de Google) | `204` | 400, 401, 409, 503 |
+| POST | `/autenticacion/login` | público | `email, password` | `200` usuario + `access, refresh` | 400, 401, 429 |
 | POST | `/autenticacion/refresh` | público | `refresh` | `200` nuevos `access, refresh` (rota el refresh) | 400, 401 |
 | POST | `/autenticacion/logout` | público | `refresh` | `204` | 400, 401 |
 
 El refresh se registra en el servidor y se revoca al rotarlo o cerrar sesión. Un refresh revocado no se puede volver a usar. El access emitido sigue vigente hasta su expiración. Las cuentas inactivas no pueden iniciar ni renovar sesión.
-
-Para Google, el cliente obtiene un ID token y lo envía en `credential`. El servidor verifica la audiencia mediante `GOOGLE_CLIENT_ID` y exige `email_verified=true`. Una cuenta nueva se registra como cliente. Si el correo ya existe como cuenta local no vinculada, el login responde `409`; se debe iniciar sesión por el método actual y vincular Google desde la ruta autenticada. El login Google no requiere teléfono.
 
 Ejemplo de login:
 
@@ -62,7 +58,9 @@ Ejemplo de login:
 {
   "usuario": {
     "id": 1,
-    "nombre": "Ana Perez",
+    "nombres": "Ana",
+    "apellidos": "Pérez",
+    "nombre": "Ana Pérez",
     "email": "ana@example.com",
     "telefono": "3001234567",
     "direccion": "Calle 1 #2-3",
@@ -87,9 +85,9 @@ Gestiona cuentas, perfiles y preferencias del usuario. No emite tokens.
 
 | Método | Ruta | Rol | Datos | Respuesta | Errores |
 |---|---|---|---|---|---|
-| POST | `/usuarios/registro` | público | `nombre, email, password, telefono?` | `201` usuario | 400, 409 |
+| POST | `/usuarios/registro` | público | `nombres, apellidos, email, password, telefono` | `201` usuario | 400, 409, 429 |
 | GET | `/usuarios/me` | cliente/admin | — | `200` perfil propio | 401 |
-| PATCH | `/usuarios/me` | cliente/admin | `nombre?, telefono?` | `200` perfil | 400, 401 |
+| PATCH | `/usuarios/me` | cliente/admin | `nombres?, apellidos?, telefono?` | `200` perfil | 400, 401 |
 | PATCH | `/usuarios/me/email` | cliente/admin | `email, password_actual` | `200` perfil | 400, 401, 409 |
 | POST | `/usuarios/me/password` | cliente/admin | `password_actual, password_nueva` | `204` | 400, 401 |
 | GET | `/usuarios/me/preferencias` | cliente/admin | — | `200` preferencias | 401 |
@@ -104,7 +102,9 @@ Gestiona cuentas, perfiles y preferencias del usuario. No emite tokens.
 ```json
 {
   "id": 1,
-  "nombre": "Ana Perez",
+  "nombres": "Ana",
+  "apellidos": "Pérez",
+  "nombre": "Ana Pérez",
   "email": "ana@example.com",
   "telefono": "3001234567",
   "roles": ["cliente"],
@@ -112,6 +112,10 @@ Gestiona cuentas, perfiles y preferencias del usuario. No emite tokens.
   "tiene_contrasena": true
 }
 ```
+
+El teléfono es obligatorio al registrarse. El formulario separa visualmente `3 / 3 / 4` dígitos, concatena los valores y envía 10 dígitos nacionales, sin `+57`; el backend guarda un solo valor de 10 dígitos.
+
+`nombre` es el nombre completo de solo lectura para compatibilidad; la tabla persiste `nombres` y `apellidos` por separado. El registro limita intentos por IP y exige contraseñas nuevas de al menos 15 caracteres, validadas contra similitud con datos de usuario y contraseñas comunes. El login devuelve un error genérico ante credenciales incorrectas y limita intentos a 8 por minuto.
 
 ### Esquema de preferencias
 

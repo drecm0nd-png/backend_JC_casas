@@ -1,31 +1,38 @@
-# Integracion del frontend con usuarios
+# Integración del frontend con usuarios
 
-## Configuracion local
+## Configuración local
 
-- Copiar `.env.example` a `.env` en backend y frontend, y reemplazar los valores de ejemplo localmente.
-- El backend carga `CORS_ALLOWED_ORIGINS` como una lista separada por comas. En desarrollo permite los dos origenes habituales de Vite.
-- Vite reenvia `/api` a `VITE_BACKEND_URL` (por defecto `http://127.0.0.1:8000`). `VITE_API_URL` queda vacia en desarrollo para usar ese proxy; en otro entorno puede ser el origen base de la API, sin `/api/v1`.
-- Configurar el mismo OAuth Client ID en `GOOGLE_CLIENT_ID` y `VITE_GOOGLE_CLIENT_ID`, y autorizar el origen web en Google.
+- En el backend, copiar `.env.example` a `.env` y configurar las variables locales. No versionar ni compartir `.env`.
+- `CORS_ALLOWED_ORIGINS` acepta orígenes separados por comas; en desarrollo están permitidos `http://localhost:5173` y `http://127.0.0.1:5173`.
+- Vite reenvía `/api` a `VITE_BACKEND_URL` (por defecto `http://127.0.0.1:8000`). Dejar `VITE_API_URL` vacío en desarrollo. En otros entornos, definirlo como el origen base del backend, sin `/api/v1`.
+- No se requiere configurar credenciales OAuth ni cuentas de Google para usuarios.
 
-## Rutas de usuario implementadas
+## Rutas implementadas
 
-Todas las rutas protegidas requieren `Authorization: Bearer <access>`. Los errores siguen el formato `{ "error": { "code", "message", "details" } }`.
+Todas las rutas protegidas requieren `Authorization: Bearer <access>`. Los errores siguen `{ "error": { "code", "message", "details" } }`.
 
-| Metodo | Ruta | Contrato |
+| Método | Ruta | Contrato |
 |---|---|---|
-| POST | `/api/v1/usuarios/registro` | `nombre`, `email`, `password`, `telefono?`; crea un cliente y devuelve perfil sin tokens. |
-| GET | `/api/v1/usuarios/me` | Devuelve `id`, `nombre`, `email`, `telefono`, `roles`, `activo`, `tiene_contrasena`. |
-| PATCH | `/api/v1/usuarios/me` | Actualiza `nombre?` y `telefono?`. |
+| POST | `/api/v1/usuarios/registro` | `nombres`, `apellidos`, `email`, `password`, `telefono`; crea un cliente y devuelve el perfil sin tokens. |
+| POST | `/api/v1/autenticacion/login` | `email`, `password`; devuelve perfil y JWT access/refresh. |
+| POST | `/api/v1/autenticacion/refresh` | `refresh`; rota el refresh y devuelve un nuevo par de JWT. |
+| POST | `/api/v1/autenticacion/logout` | `refresh`; revoca la sesión y responde `204`. |
+| GET | `/api/v1/usuarios/me` | Devuelve `id`, `nombres`, `apellidos`, `nombre` (completo), `email`, `telefono`, `roles`, `activo`, `tiene_contrasena`. |
+| PATCH | `/api/v1/usuarios/me` | Actualiza `nombres?`, `apellidos?` y `telefono?`. |
 | PATCH | `/api/v1/usuarios/me/email` | Requiere `email` y `password_actual`; devuelve el perfil actualizado. |
 | POST | `/api/v1/usuarios/me/password` | Requiere `password_actual` y `password_nueva`; responde `204`. |
-| GET/PATCH | `/api/v1/usuarios/me/preferencias` | Persiste preferencias del usuario; PATCH acepta campos parciales. |
+| GET/PATCH | `/api/v1/usuarios/me/preferencias` | Lee o persiste preferencias parciales del usuario. |
+
+El teléfono es obligatorio en el registro. El frontend lo presenta en tres grupos visuales de `3 / 3 / 4` dígitos y envía los 10 dígitos concatenados; el backend elimina separadores y rechaza otros tamaños. En la base de datos se guarda como un solo valor de 10 dígitos, sin prefijo de país.
+
+Los nombres y apellidos se guardan en columnas separadas; el campo de respuesta `nombre` conserva el nombre completo para clientes que aún lo usen. Las contraseñas nuevas requieren 15 caracteres como mínimo, se comprueban contra las reglas de Django y se guardan como hash. Registro limita a 5 intentos por hora e inicio de sesión a 8 por minuto por IP; el entorno de producción debe usar un caché compartido para mantener los límites entre procesos.
 
 Las preferencias son `idioma` (`es`, `en`), `moneda` (`COP`, `USD`), `formato_hora` (`12`, `24`), `pantalla_inicio` (`dashboard`, `pedidos`, `cocina`), `alertas_pedidos`, `sonido_pedidos`, `avisos_cancelacion`, `avisos_reservas`, `avisos_inventario_bajo` y `reporte_semanal`.
 
-## Sesion y funciones pendientes
+## Sesión y funciones pendientes
 
-El frontend conserva access y refresh en `sessionStorage`. Al recargar rota el refresh y obtiene el perfil actual. Logout revoca el refresh en backend y limpia la sesion local.
+El frontend guarda access y refresh únicamente en `sessionStorage`. Al cargar de nuevo, rota el refresh y consulta el perfil actual; si una ruta protegida responde `401`, intenta renovar el access una vez y repite la solicitud. Logout revoca el refresh en el backend y limpia la sesión del navegador. Las contraseñas solo se envían durante registro/login y se guardan como hash en el backend; nunca se persisten en el frontend.
 
-Google Identity Services entrega un ID token que se envia como `credential` a `/api/v1/autenticacion/google`; el backend emite sus propios JWT. Las cuentas Google sin contrasena local no pueden cambiar correo ni cambiar contrasena con las rutas actuales.
+El inicio de sesión y el registro con Google no forman parte del alcance actual. No hay endpoints, campos ni variables OAuth configurables.
 
-Foto/banner, recuperacion de contrasena, 2FA, administracion de sesiones y eliminacion de cuenta no estan implementados en backend; la interfaz informa que no estan disponibles. Los endpoints de administracion de usuarios que aparecen en `docs/api.md` siguen siendo contratos pendientes.
+Foto/banner, recuperación de contraseña, 2FA, administración de sesiones y eliminación de cuenta siguen pendientes en backend. Los endpoints de administración de usuarios que aparecen en `docs/api.md` también siguen pendientes.

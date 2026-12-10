@@ -4,9 +4,9 @@ Backend Django + DRF en un monolito modular. Usuarios, autenticación JWT, menú
 
 ## Punto de retorno
 
-- La base PostgreSQL ya tiene aplicada la cadena Django, incluidas las restricciones compuestas y `google_sub`. No borres ni regeneres migraciones aplicadas.
+- Las migraciones 0008 y 0009 retiran `google_sub`, normalizan el teléfono a 10 dígitos y separan `nombre` en `nombres`/`apellidos`. El estado de la base local puede haber cambiado: comprobar `python manage.py showmigrations usuarios` antes de migrar; nunca borrar ni regenerar migraciones aplicadas.
 - `config/settings.py` carga `.env` desde la raíz del repo con `python-dotenv`. Si falla la conexión, confirma que `PGHOST` sea solo el host (por ejemplo `127.0.0.1`) y que los comentarios del `.env` estén separados de los valores.
-- Próximo paso: instalar dependencias con `pip install -r requirements.txt`, definir `GOOGLE_CLIENT_ID` en `.env` y conectar el cliente para enviar el ID token a `POST /api/v1/autenticacion/google`. El cliente web debe obtener el token con un origen autorizado en la configuración de Google.
+- Próximo paso: aplicar `python manage.py migrate` después de revisar los errores de prevalidación de la migración 0008. Si reporta IDs, corregir esos registros antes de volver a migrar. Luego probar registro/login local desde el frontend.
 - Comprobaciones de esquema: `python manage.py check` y `python manage.py makemigrations --check`. Las restricciones compuestas se aplican en PostgreSQL, no en SQLite.
 - `.env`, `.venv` y `db.sqlite3` son locales y están ignorados por Git. No mostrar ni versionar secretos.
 - PostgreSQL es el motor predeterminado y usa `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST` y `PGPORT`. `DJANGO_DB_ENGINE=django.db.backends.sqlite3` permite usar SQLite localmente.
@@ -22,14 +22,16 @@ Backend Django + DRF en un monolito modular. Usuarios, autenticación JWT, menú
 
 - `usuarios` gestiona cuentas por correo, perfiles básicos y roles acumulables (`cliente`, `administrador`). El registro público crea solo clientes. El rol administrador se asigna con `python manage.py asignar_administrador correo@ejemplo.com`; nunca permitir elevarlo desde registro público.
 - `autenticacion` implementa JWT propios con PyJWT: login local, refresh rotativo y logout con revocación persistida. Las duraciones se configuran con `JWT_ACCESS_TTL_SECONDS` y `JWT_REFRESH_TTL_SECONDS`; ambas deben ser positivas y refresh mayor que access.
-- Login Google usa ID token enviado por el cliente a `POST /api/v1/autenticacion/google`. El backend valida firma, audiencia `GOOGLE_CLIENT_ID` y correo verificado antes de emitir los JWT propios. `google-auth` está declarado en `requirements.txt` y debe instalarse en el entorno activo.
-- Una identidad Google nueva crea un cliente. No vincular automáticamente por coincidencia de correo con una cuenta local: requiere autenticación y `POST /api/v1/autenticacion/google/vincular`. No exponer tokens, contraseñas ni `google_sub` en el perfil público.
-- Si Google no aporta teléfono, permitir el acceso con teléfono vacío y completarlo posteriormente. La dirección pertenece al pedido, no al perfil de usuario.
+- La autenticación es local por correo y contraseña. El frontend guarda únicamente los JWT en `sessionStorage`; nunca guardar contraseñas en almacenamiento del navegador. No hay rutas de inicio/vinculación Google ni campo `google_sub`.
+- La tabla de usuarios divide el nombre en `nombres` y `apellidos`; las respuestas de API también exponen `nombre` como nombre completo por compatibilidad. Las cuentas previas se migran separando el primer término y conservando el resto como apellidos.
+- El registro requiere nombres, apellidos, correo, contraseña y teléfono. El teléfono se recibe como 10 dígitos nacionales; puede venir con separadores visuales, pero se persiste en una única columna numérica textual.
+- Contraseñas nuevas: mínimo 15 caracteres y lista de contraseñas comunes/similitud con atributos. No imponer reglas de composición arbitrarias. Registro y login usan throttling DRF por IP.
+- El teléfono del perfil es opcional; si se informa debe normalizarse a exactamente 10 dígitos colombianos. Aceptar separadores y el prefijo +57, persistir solo los 10 dígitos nacionales. La dirección pertenece al pedido, no al perfil de usuario.
 - El backend implementa consulta/edición de perfil, cambio de correo/contraseña y preferencias del usuario en `/api/v1/usuarios/me*`. Siguen pendientes recuperación, perfil multimedia, 2FA, administración de sesiones/cuentas y administración de usuarios por API. `docs/api.md` puede contener contratos pendientes; comprobar código antes de afirmar que una ruta existe.
 
 ## Convención para vistas DRF
 
-- Usar `APIView` para operaciones puntuales y flujos de negocio explícitos: registro, login, Google, refresh, logout, vinculación y acciones como confirmar/cancelar.
+- Usar `APIView` para operaciones puntuales y flujos de negocio explícitos: registro, login, refresh, logout y acciones como confirmar/cancelar.
 - Usar `GenericAPIView` con mixins para CRUD convencional de recursos, manteniendo rutas explícitas. Los mixins/vistas delegan la lógica de escritura a `services.py`.
 - No usar `@api_view`, `ViewSet`, `ModelViewSet` ni routers en la arquitectura actual. No poner reglas de negocio en vistas ni importar modelos de otra app para ejecutar sus reglas; llamar sus servicios.
 - Validar entrada con serializers; mantener errores en el formato común `{error: {code, message, details}}`.
@@ -44,9 +46,14 @@ Backend Django + DRF en un monolito modular. Usuarios, autenticación JWT, menú
 - Commits Conventional en español (`feat:`, `fix:`, `chore:`, `docs:`). Responder y escribir comentarios en español; identificadores sin tildes.
 
 
-## Integracion: continuidad 2026-12
+## Usuarios y autenticación: continuidad 2026-12
 
-- Registro local normal implementado: `POST /api/v1/usuarios/registro` crea usuario y rol cliente, guarda la contrasena como hash y devuelve perfil sin tokens. Tras registrarse, el usuario debe iniciar sesion para recibir JWT.
-- Migracion `usuarios.0007_preferencias_usuario` aplicada en la base local, confirmado por el usuario. No regenerar migraciones.
-- No guardar contrasenas en texto plano ni documentar valores de `.env` o tokens.
-- Pendiente: prueba manual confirmada del registro/login normal y del acceso Google. Google Cloud debe autorizar el origen web exacto; ver `docs/integracion-frontend.md`.
+- Estado integrado y checklist de trabajo próximo: `docs/estado-usuarios-autenticacion.md`.
+- El frontend hermano es `../frontend_JC_casas`. El contrato de integración vigente está en `docs/integracion-frontend.md`; `docs/api.md` es referencia para las rutas.
+- La cuenta se crea con nombres, apellidos, correo, contraseña y teléfono requerido. El teléfono nacional se normaliza y persiste como 10 dígitos en una columna. Registro solo crea rol `cliente`; nunca aceptar roles elevados desde el cliente.
+- El registro no autentica al usuario. Tras `POST /usuarios/registro`, el frontend dirige a `/login`; el usuario debe validar sus credenciales mediante login. Login devuelve access/refresh JWT. El navegador conserva ambos en `sessionStorage`, no la contraseña.
+- La tabla separa `nombres`/`apellidos`; serializers exponen también `nombre` completo. `/usuarios/me` devuelve identidad y teléfono. El frontend carga esos campos al iniciar/restaurar sesión y los muestra en el desplegable y el apartado de perfil.
+- Antes de continuar, comprobar el estado real de las migraciones con `python manage.py showmigrations usuarios`; aplicar las pendientes y no presumir si 0008/0009 ya están aplicadas.
+- Lo que falta cerrar para el módulo: (1) pruebas integradas registro → login obligatorio, credenciales erróneas, throttling y recuperación de sesión; (2) confirmar rotación/revocación de refresh y expiración de access; (3) verificar que edición de nombre/apellidos/teléfono use `PATCH /usuarios/me` y persista en DB; (4) verificar cambio de correo con contraseña actual y cambio de contraseña, incluyendo manejo de tokens/sesión después del cambio; (5) conectar preferencias a `/usuarios/me/preferencias`; (6) implementar recuperación de contraseña con entrega segura de enlace/código y endpoints; (7) conectar logout real desde todas las UI; (8) definir si se necesitan foto/banner, 2FA, administración de sesiones y eliminación de cuenta, que hoy no tienen integración completa.
+- No guardar contraseñas en texto plano ni documentar valores de `.env`, claves o tokens.
+- Google Sign-In/Sign-Up se retiró por decisión del usuario. No agregar endpoints, dependencias, campos o secretos de OAuth hasta solicitud explícita.

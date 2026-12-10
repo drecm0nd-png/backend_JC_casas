@@ -11,4 +11,4 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-Configura `GOOGLE_CLIENT_ID` para activar Google y `CORS_ALLOWED_ORIGINS` para los orígenes web permitidos. El frontend usa `VITE_BACKEND_URL` para el proxy de desarrollo y `VITE_API_URL` para apuntar a un origen de API distinto en otros entornos. No guardes secretos reales en el repositorio.
+Configura `CORS_ALLOWED_ORIGINS` para los orígenes web permitidos. El frontend usa `VITE_BACKEND_URL` para el proxy de desarrollo y `VITE_API_URL` para apuntar a un origen de API distinto en otros entornos. El acceso de usuarios es local por correo y contraseña; no requiere OAuth. No guardes secretos reales en el repositorio.

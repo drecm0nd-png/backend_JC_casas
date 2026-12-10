@@ -12,16 +12,37 @@ class CorreoDuplicado(APIException):
     default_code = "email_duplicado"
 
 
+def normalizar_telefono(value):
+    """Acepta formatos comunes y conserva únicamente los 10 dígitos nacionales."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    digits = "".join(character for character in value if character in "0123456789")
+    if value.startswith("+57") and digits.startswith("57"):
+        digits = digits[2:]
+    elif value.startswith("0057") and digits.startswith("0057"):
+        digits = digits[4:]
+    elif len(digits) == 12 and digits.startswith("57"):
+        digits = digits[2:]
+    if len(digits) != 10:
+        raise serializers.ValidationError("Ingresa un teléfono colombiano de 10 dígitos.")
+    return digits
+
+
 class UsuarioPublicoSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(source="pk", read_only=True)
     email = serializers.EmailField(source="correo", read_only=True)
+    nombre = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
     activo = serializers.BooleanField(source="is_active", read_only=True)
     tiene_contrasena = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ("id", "nombre", "email", "telefono", "roles", "activo", "tiene_contrasena")
+        fields = ("id", "nombres", "apellidos", "nombre", "email", "telefono", "roles", "activo", "tiene_contrasena")
+
+    def get_nombre(self, usuario):
+        return " ".join(parte for parte in (usuario.nombres, usuario.apellidos) if parte)
 
     def get_roles(self, usuario):
         return usuario.roles
@@ -31,10 +52,20 @@ class UsuarioPublicoSerializer(serializers.ModelSerializer):
 
 
 class RegistroSerializer(serializers.Serializer):
-    nombre = serializers.CharField(max_length=30, trim_whitespace=True)
+    nombres = serializers.CharField(max_length=60, trim_whitespace=True)
+    apellidos = serializers.CharField(max_length=60, trim_whitespace=True)
     email = serializers.EmailField(source="correo", max_length=250)
-    password = serializers.CharField(source="contrasena", write_only=True, trim_whitespace=False, min_length=8)
-    telefono = serializers.CharField(max_length=14, required=False, allow_blank=True, trim_whitespace=True)
+    password = serializers.CharField(source="contrasena", write_only=True, trim_whitespace=False, min_length=15, max_length=128)
+    telefono = serializers.CharField(max_length=20, required=True, allow_blank=False, trim_whitespace=True)
+
+    def validate_telefono(self, value):
+        return normalizar_telefono(value)
+
+    def validate_nombres(self, value):
+        return " ".join(value.split())
+
+    def validate_apellidos(self, value):
+        return " ".join(value.split())
 
     def validate_email(self, value):
         value = value.strip().lower()
@@ -45,7 +76,8 @@ class RegistroSerializer(serializers.Serializer):
     def validate_password(self, value):
         usuario = Usuario(
             correo=self.initial_data.get("email", ""),
-            nombre=self.initial_data.get("nombre", ""),
+            nombres=self.initial_data.get("nombres", ""),
+            apellidos=self.initial_data.get("apellidos", ""),
         )
         try:
             validate_password(value, user=usuario)
@@ -56,14 +88,18 @@ class RegistroSerializer(serializers.Serializer):
 
 class PerfilSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source='correo', read_only=True)
+    nombre = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
     activo = serializers.BooleanField(source='is_active', read_only=True)
     tiene_contrasena = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ('id', 'nombre', 'email', 'telefono', 'roles', 'activo', 'tiene_contrasena')
-        read_only_fields = ('id', 'email', 'roles', 'activo', 'tiene_contrasena')
+        fields = ('id', 'nombres', 'apellidos', 'nombre', 'email', 'telefono', 'roles', 'activo', 'tiene_contrasena')
+        read_only_fields = ('id', 'nombre', 'email', 'roles', 'activo', 'tiene_contrasena')
+
+    def get_nombre(self, usuario):
+        return " ".join(parte for parte in (usuario.nombres, usuario.apellidos) if parte)
 
     def get_roles(self, usuario):
         return usuario.roles
@@ -73,8 +109,18 @@ class PerfilSerializer(serializers.ModelSerializer):
 
 
 class PerfilParcialSerializer(serializers.Serializer):
-    nombre = serializers.CharField(max_length=30, trim_whitespace=True, required=False)
-    telefono = serializers.CharField(max_length=14, allow_blank=True, trim_whitespace=True, required=False)
+    nombres = serializers.CharField(max_length=60, trim_whitespace=True, required=False)
+    apellidos = serializers.CharField(max_length=60, trim_whitespace=True, required=False)
+    telefono = serializers.CharField(max_length=20, allow_blank=True, trim_whitespace=True, required=False)
+
+    def validate_nombres(self, value):
+        return " ".join(value.split())
+
+    def validate_apellidos(self, value):
+        return " ".join(value.split())
+
+    def validate_telefono(self, value):
+        return normalizar_telefono(value)
 
 
 class CambioCorreoSerializer(serializers.Serializer):

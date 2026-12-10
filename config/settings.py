@@ -121,12 +121,10 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 15},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
 
@@ -159,10 +157,13 @@ AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.ModelBackend"]
 # Deben configurarse por entorno antes de habilitar la autenticación JWT.
 JWT_ACCESS_TTL_SECONDS = os.environ.get("JWT_ACCESS_TTL_SECONDS")
 JWT_REFRESH_TTL_SECONDS = os.environ.get("JWT_REFRESH_TTL_SECONDS")
-GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["autenticacion.authentication.JWTAutenticacion"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "EXCEPTION_HANDLER": "autenticacion.exceptions.formato_error",
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_login": "8/minute",
+        "auth_register": "5/hour",
+    },
 }

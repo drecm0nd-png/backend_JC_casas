@@ -31,11 +31,10 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     # AbstractBaseUser ya define 'password'. Lo renombramos a 'contrasena'
     # con db_column para que la columna coincida con el script SQL.
     password = models.CharField('contraseña', max_length=255, db_column='contrasena')
-    nombre = models.CharField(max_length=30, blank=True, null=True)
-    telefono = models.CharField(max_length=14, blank=True, null=True)
+    nombres = models.CharField(max_length=60, blank=True, null=True)
+    apellidos = models.CharField(max_length=60, blank=True, null=True)
+    telefono = models.CharField(max_length=10, blank=True, null=True)
     imagen = models.CharField(max_length=255, blank=True, null=True)
-    # Identificador estable del proveedor; el email puede cambiar en Google.
-    google_sub = models.CharField(max_length=255, unique=True, blank=True, null=True)
 
     # Requeridos por el sistema de permisos de Django (no están en el diagrama)
     is_active = models.BooleanField(default=True)
@@ -57,6 +56,14 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     @property
     def email(self):
         return self.correo
+
+    @property
+    def first_name(self):
+        return self.nombres or ''
+
+    @property
+    def last_name(self):
+        return self.apellidos or ''
 
     @property
     def roles(self):

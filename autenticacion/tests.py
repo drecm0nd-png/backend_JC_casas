@@ -11,7 +11,8 @@ class AutenticacionTests(TestCase):
         self.usuario = Usuario.objects.create_user(
             correo="ana@example.com",
             contrasena="ClaveSegura_2026!",
-            nombre="Ana Pérez",
+            nombres="Ana",
+            apellidos="Pérez",
             telefono="3001234567",
         )
         self.client = APIClient()
